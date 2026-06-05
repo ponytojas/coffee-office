@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
+<title>Lumibit · Break Room 2324</title>
+<style>
+  :root{--ink:#e8ecf2;--dim:#8b97a8;--amber:#f4b740;--grn:#5fd17a;--red:#ff6b6f;
+    --blue:#6cc6ff;--pur:#c69be0;--bg:#06080c;--panel:#10151d;--line:#26303f;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--mono);
+    overflow:hidden;-webkit-font-smoothing:antialiased;touch-action:none}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px}
+  .topbar{display:flex;align-items:center;gap:12px;width:100%;max-width:920px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:9px}
+  .brand .b{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:15px;
+    background:radial-gradient(circle at 35% 30%,#8a5a3c,#3a2417);box-shadow:0 0 0 1px #5a3a25 inset}
+  .brand .nm{font-weight:700;letter-spacing:1px;font-size:14px}
+  .brand .nm small{color:var(--dim);font-weight:400;font-size:10px;letter-spacing:1px;display:block}
+  .spacer{flex:1}
+  .pill{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:20px;padding:5px 11px;cursor:pointer;background:var(--panel)}
+  .pill b{color:var(--amber)}
+  .pill.on{color:var(--grn);border-color:#1e5236}
+  .lang{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .lang button{background:var(--panel);color:var(--dim);border:0;padding:6px 10px;font-family:var(--mono);
+    font-size:11px;font-weight:700;cursor:pointer}
+  .lang button.on{background:var(--amber);color:#160f04}
+  .stage{position:relative;width:100%;max-width:920px;aspect-ratio:36/30;border-radius:12px;overflow:hidden;
+    box-shadow:0 24px 80px rgba(0,0,0,.7),0 0 0 1px #131a24}
+  canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+  #prompt{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(8,11,16,.92);
+    border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12px;display:none;white-space:nowrap}
+  #prompt b{color:var(--amber)}
+  /* generic modal */
+  .modal{position:absolute;inset:0;background:rgba(4,6,10,.74);display:none;align-items:center;justify-content:center;padding:14px;z-index:20}
+  .modal.show{display:flex}
+  .card{width:100%;max-width:460px;background:linear-gradient(180deg,#121821,#0b0f15);border:1px solid var(--line);
+    border-radius:14px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:90%;overflow:auto}
+  .card h2{margin:0 0 4px;font-size:15px;letter-spacing:1px}
+  .card .who{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .card .face{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;font-size:17px;background:#161d27;box-shadow:0 0 0 1px var(--line) inset}
+  .card p{color:var(--dim);font-size:13px;line-height:1.6;margin:0 0 12px}
+  .card p .em{color:var(--amber)}
+  .btns{display:flex;flex-wrap:wrap;gap:8px}
+  .btn{flex:1 1 auto;min-width:120px;text-align:center;background:#0c1017;border:1px solid var(--line);color:var(--ink);
+    border-radius:9px;padding:11px 12px;font-family:var(--mono);font-size:13px;cursor:pointer;transition:.12s}
+  .btn:hover{border-color:#3a4757}
+  .btn.amber{background:var(--amber);color:#160f04;border-color:var(--amber);font-weight:700}
+  .btn.grn{border-color:#1e5236;color:var(--grn)} .btn.red{border-color:#5a2327;color:var(--red)}
+  .btn.full{flex-basis:100%}
+  .receipt{margin:10px 0;background:#06090e;border:1px solid #1b2330;border-radius:8px;padding:9px 11px;
+    font-size:12px;line-height:1.55;white-space:pre-wrap}
+  .receipt .req{color:var(--blue)} .receipt .hk{color:var(--pur)} .receipt .cm{color:var(--dim)}
+  .receipt .s2{color:var(--grn)} .receipt .s4{color:var(--amber)} .receipt .s418{color:var(--red)}
+  /* barista order list */
+  .orders{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:230px;overflow:auto}
+  .order{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #1b2330;border-radius:8px;font-size:13px}
+  .order .av{width:20px;height:20px;border-radius:5px;background:#1b2330;display:grid;place-items:center;font-size:10px;color:var(--amber);flex:none;font-weight:700}
+  .order .st{margin-left:auto;font-size:11px}
+  .order .st.pend{color:var(--dim)} .order .st.acc{color:var(--grn)} .order .st.dec{color:var(--red)} .order .st.self{color:var(--blue)}
+  .order .ban{display:block;color:var(--dim);font-size:11px;font-style:italic}
+  /* login */
+  #login{position:absolute;inset:0;background:linear-gradient(180deg,#0a0f16,#06080c);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;padding:20px;z-index:30;text-align:center}
+  #login h1{font-size:22px;letter-spacing:3px;color:var(--amber);margin:0}
+  #login .sub{color:var(--dim);font-size:12px;letter-spacing:1px;margin:6px 0 18px}
+  .roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;max-width:560px;width:100%}
+  .ru{background:#0e131b;border:1px solid var(--line);border-radius:11px;padding:12px 10px;cursor:pointer;transition:.12s;position:relative}
+  .ru:hover{border-color:var(--amber);transform:translateY(-2px)}
+  .ru .em{font-size:24px} .ru .n{font-weight:700;font-size:13px;margin-top:4px} .ru .r{font-size:10px;color:var(--dim);letter-spacing:1px;text-transform:uppercase}
+  .ru .dot{position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:#3a4453}
+  .ru .dot.on{background:var(--grn);box-shadow:0 0 7px var(--grn)}
+  #pwWrap{display:flex;flex-direction:column;gap:11px;align-items:center}
+  #pwWrap input{background:#0c1017;border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:13px 16px;font-family:var(--mono);font-size:14px;width:260px;text-align:center;letter-spacing:3px}
+  #pwWrap input:focus{outline:none;border-color:var(--amber)}
+  #pwWrap button{background:var(--amber);color:#160f04;border:0;border-radius:9px;padding:12px 30px;
+    font-family:var(--mono);font-weight:700;letter-spacing:1px;cursor:pointer;font-size:13px}
+  .pwErr{color:var(--red);font-size:12px;min-height:16px}
+  /* toast */
+  #toast{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(12,16,22,.95);
+    border:1px solid var(--line);border-radius:9px;padding:9px 14px;font-size:12px;display:none;z-index:25;max-width:90%}
+  #toast b{color:var(--amber)}
+  /* hud */
+  .hud{position:absolute;left:8px;bottom:8px;display:flex;gap:6px;z-index:15}
+  .hud .h{background:rgba(12,16,22,.9);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer}
+  .hud .h b{color:var(--amber)}
+  /* mobile pad */
+  #pad{position:absolute;right:8px;bottom:8px;display:none;z-index:15}
+  #pad .dpad{display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px);gap:4px}
+  #pad button{background:rgba(20,26,36,.9);border:1px solid var(--line);color:var(--amber);border-radius:9px;font-size:16px;font-weight:700}
+  #pad .u{grid-column:2}.dp .l{grid-row:2;grid-column:1}
+  #pad .e{position:absolute;left:-72px;bottom:0;width:60px;height:60px;border-radius:50%;font-size:14px}
+  .foot{font-size:10px;color:#3c4654;letter-spacing:1px;max-width:920px;width:100%;text-align:center}
+  .foot b{color:#5a6678}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="brand"><div class="b">☕</div><div class="nm">LUMIBIT<small id="sub">BREAK ROOM 2324 · HTCPCP</small></div></div>
+    <div class="spacer"></div>
+    <div class="pill" id="notif" title="notifications">🔔 <span id="notifTxt">OFF</span></div>
+    <div class="pill" id="moodBtn">😐 <span id="moodTxt">—</span></div>
+    <div class="lang">
+      <button id="enBtn" class="on" onclick="setLang('en')">EN</button>
+      <button id="esBtn" onclick="setLang('es')">ES</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="648" height="540"></canvas>
+    <div id="prompt"></div>
+    <div id="toast"></div>
+
+    <div class="hud">
+      <div class="h" id="whoami">—</div>
+      <div class="h" id="onlineCount">0 online</div>
+    </div>
+
+    <div id="pad"><div class="dpad dp">
+      <button class="u" data-k="up">▲</button>
+      <button class="l" data-k="left" style="grid-row:2;grid-column:1">◀</button>
+      <button data-k="right" style="grid-row:2;grid-column:3">▶</button>
+      <button data-k="down" style="grid-column:2;grid-row:3">▼</button>
+      <button class="e" data-k="e">E</button>
+    </div></div>
+
+    <!-- action menu -->
+    <div class="modal" id="mAct"><div class="card">
+      <div class="who"><div class="face" id="actFace">☕</div><h2 id="actTitle">—</h2></div>
+      <p id="actDesc"></p>
+      <div class="btns" id="actBtns"></div>
+    </div></div>
+
+    <!-- barista / requester panel -->
+    <div class="modal" id="mBar"><div class="card">
+      <div class="who"><div class="face" id="barFace">☕</div><h2 id="barTitle">—</h2></div>
+      <p id="barDesc"></p>
+      <div class="receipt" id="barRcpt"></div>
+      <div class="orders" id="barOrders"></div>
+      <div class="btns"><button class="btn amber full" id="barClose">✓</button></div>
+    </div></div>
+
+    <!-- incoming request -->
+    <div class="modal" id="mInc"><div class="card">
+      <div class="who"><div class="face" id="incFace">☕</div><h2 id="incTitle">—</h2></div>
+      <p id="incDesc"></p>
+      <div class="btns" id="incBtns"></div>
+    </div></div>
+
+    <!-- mood picker -->
+    <div class="modal" id="mMood"><div class="card">
+      <h2 id="moodTitle">—</h2><p id="moodDesc"></p>
+      <div class="btns" id="moodBtns"></div>
+    </div></div>
+
+    <!-- login -->
+    <div id="login">
+      <h1>BREAK ROOM 2324</h1>
+      <div class="sub" id="loginSub">—</div>
+      <div id="pwWrap">
+        <input id="pwInput" type="password" autocomplete="current-password"/>
+        <button id="pwBtn">—</button>
+        <div class="pwErr" id="pwErr"></div>
+      </div>
+      <div class="roster" id="roster" style="display:none"></div>
+    </div>
+  </div>
+
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+/* =========================================================================
+   i18n
+   ========================================================================= */
+const I = {
+ en:{
+  sub:"BREAK ROOM 2324 · HTCPCP", foot:"Lumibit · HTCPCP RFC 2324 / RFC 7168 — errors are a feature, not a bug.",
+  loginSub:"Pick your seat. The office runs on the Hyper Text Coffee Pot Control Protocol.",
+  pwPrompt:"Enter the office password to continue.", pwBtn:"Unlock", pwBad:"Wrong password.", pwPlaceholder:"office password",
+  online:"online", offline:"away", onlineN:"%s online",
+  move_hint:"↑↓←→ / WASD move · E interact", interactWith:"Press <b>E</b>: %s",
+  notifOn:"ON", notifOff:"OFF", moodPick:"—",
+  // objects
+  o_coffee:"Espresso Machine", o_coffee_d:"RFC 7168 pot-2 · group head. Offer a round to the office?",
+  o_tea:"The Teapot", o_tea_d:"Short & stout. It cannot, will not, brew coffee (418).",
+  o_fridge:"The Fridge", o_fridge_d:"Communal. Allegedly.",
+  o_kitchentable:"Kitchen Table", o_kitchentable_d:"Where lunch happens.",
+  o_water:"Water Fountain", o_water_d:"Hydration. Revolutionary.",
+  o_tv:"TV Room", o_tv_d:"Big table, bigger meetings.",
+  o_meeting:"Small Room", o_meeting_d:"Two chairs. One difficult conversation.",
+  o_door:"Office Door", o_door_d:"The threshold. Choose your exit.",
+  o_desk:"%s's desk",
+  // actions
+  a_offer_coffee:"☕ Offer coffee to the office", a_self_coffee:"Just make mine",
+  a_offer_tea:"🫖 Offer tea to the office", a_propfind:"PROPFIND the teapot", a_demand_coffee:"Demand coffee (don't)",
+  a_invite_eat:"🍽 Invite the office to eat", a_grab_food:"Grab a snack",
+  a_water:"💧 Drink water", a_meet:"📋 Call a quick sync", a_tv_watch:"📺 Put something on",
+  a_leave:"🚪 I'm leaving (log out)", a_mercadona:"🛒 Going to Mercadona", a_coffee_out:"☕ Coffee outside",
+  a_sit:"💺 Sit at your desk", a_back:"Back",
+  // barista panel titles
+  bar_coffee:"You're making coffee", bar_tea:"You're brewing tea",
+  bar_eat:"You called everyone to eat", bar_merc:"Mercadona run", bar_out:"Coffee outside",
+  bar_coffee_d:"Asking the office. Orders land below as people answer.",
+  bar_tea_d:"Asking the office who wants tea.",
+  bar_eat_d:"Who's joining for food?", bar_merc_d:"Who wants something from Mercadona?", bar_out_d:"Who's coming for coffee outside?",
+  pending:"…thinking", declined:"no thanks", will_self:"will self-serve", joining:"joining!", wants:"wants",
+  ordersNone:"No answers yet…",
+  // incoming
+  inc_coffee:"<b>%s</b> is making coffee ☕", inc_coffee_d:"Want one? Pick your poison — or make your own.",
+  inc_tea:"<b>%s</b> is brewing tea 🫖", inc_tea_d:"Want a cup? Choose, or self-serve.",
+  inc_eat:"<b>%s</b> invites the office to eat 🍽", inc_eat_d:"Join for food?",
+  inc_merc:"<b>%s</b> is going to Mercadona 🛒", inc_merc_d:"Want something brought back?",
+  inc_out:"<b>%s</b> is going for coffee outside ☕", inc_out_d:"Tag along?",
+  do_myself:"I'll do it myself", no_thanks:"No thanks", join:"Count me in", decline:"Not now", no_item:"Nothing, thanks",
+  // mood
+  moodTitle:"Set your status", moodDesc:"Tell the office how you're doing.",
+  // notifications
+  notifTitle:"Break Room 2324",
+  // misc
+  disconnected:"Disconnected. Reload to rejoin.", taken:"That seat just got taken over by another login.",
+  leftMsg:"You left the office. See you tomorrow.",
+  // drinks / teas / items
+  d_espresso:"Espresso", d_cortado:"Cortado", d_americano:"Americano", d_flatwhite:"Flat White", d_latte:"Latte", d_cappuccino:"Cappuccino",
+  t_green:"Green tea", t_earlgrey:"Earl Grey", t_chai:"Chai", t_mint:"Mint tea",
+  i_water:"Water", i_snack:"Snacks", i_fruit:"Fruit", i_sandwich:"Sandwich", i_energy:"Energy drink", i_chocolate:"Chocolate",
+  moods:["heads-down","caffeinated","in a meeting","need coffee","cup #4","tea purist","do not disturb","vibing"],
+  banterAcc:["yes please!","you're a hero 🙏","saved my morning","go on then","obviously","you read my mind"],
+  banterDec:["I'm good, thanks","just had one","too wired already","on a call, sorry","later maybe","tea person, but ta"],
+ },
+ es:{
+  sub:"BREAK ROOM 2324 · HTCPCP", foot:"Lumibit · HTCPCP RFC 2324 / RFC 7168 — los errores son una función, no un fallo.",
+  loginSub:"Elige tu silla. La oficina funciona con el Protocolo de Control de Cafetera por Hipertexto.",
+  pwPrompt:"Introduce la contraseña de la oficina para continuar.", pwBtn:"Entrar", pwBad:"Contraseña incorrecta.", pwPlaceholder:"contraseña de la oficina",
+  online:"en línea", offline:"ausente", onlineN:"%s en línea",
+  move_hint:"↑↓←→ / WASD mover · E interactuar", interactWith:"Pulsa <b>E</b>: %s",
+  notifOn:"ON", notifOff:"OFF", moodPick:"—",
+  o_coffee:"Máquina de Espresso", o_coffee_d:"RFC 7168 pot-2 · grupo. ¿Invitas una ronda a la oficina?",
+  o_tea:"La Tetera", o_tea_d:"Chica y rechoncha. No puede, ni quiere, hacer café (418).",
+  o_fridge:"El Refrigerador", o_fridge_d:"Comunal. Supuestamente.",
+  o_kitchentable:"Mesa de la Cocina", o_kitchentable_d:"Donde ocurre la comida.",
+  o_water:"Fuente de Agua", o_water_d:"Hidratación. Revolucionario.",
+  o_tv:"Sala de TV", o_tv_d:"Mesa grande, reuniones más grandes.",
+  o_meeting:"Sala Pequeña", o_meeting_d:"Dos sillas. Una conversación difícil.",
+  o_door:"Puerta de la Oficina", o_door_d:"El umbral. Elige tu salida.",
+  o_desk:"Escritorio de %s",
+  a_offer_coffee:"☕ Invitar café a la oficina", a_self_coffee:"Solo el mío",
+  a_offer_tea:"🫖 Invitar té a la oficina", a_propfind:"PROPFIND a la tetera", a_demand_coffee:"Exigir café (no lo hagas)",
+  a_invite_eat:"🍽 Invitar a comer", a_grab_food:"Coger un snack",
+  a_water:"💧 Beber agua", a_meet:"📋 Sync rápido", a_tv_watch:"📺 Poner algo",
+  a_leave:"🚪 Me voy (cerrar sesión)", a_mercadona:"🛒 Ir a Mercadona", a_coffee_out:"☕ Café fuera",
+  a_sit:"💺 Sentarte en tu sitio", a_back:"Volver",
+  bar_coffee:"Estás haciendo café", bar_tea:"Estás preparando té",
+  bar_eat:"Llamaste a todos a comer", bar_merc:"Viaje a Mercadona", bar_out:"Café fuera",
+  bar_coffee_d:"Preguntando a la oficina. Los pedidos aparecen abajo.",
+  bar_tea_d:"Preguntando quién quiere té.",
+  bar_eat_d:"¿Quién se une a comer?", bar_merc_d:"¿Quién quiere algo de Mercadona?", bar_out_d:"¿Quién viene a por café?",
+  pending:"…pensando", declined:"paso", will_self:"se lo hace solo", joining:"¡se une!", wants:"quiere",
+  ordersNone:"Aún no hay respuestas…",
+  inc_coffee:"<b>%s</b> está haciendo café ☕", inc_coffee_d:"¿Quieres uno? Elige — o hazte el tuyo.",
+  inc_tea:"<b>%s</b> está preparando té 🫖", inc_tea_d:"¿Una taza? Elige, o solo.",
+  inc_eat:"<b>%s</b> invita a comer 🍽", inc_eat_d:"¿Te unes?",
+  inc_merc:"<b>%s</b> va a Mercadona 🛒", inc_merc_d:"¿Te traen algo?",
+  inc_out:"<b>%s</b> va a por café fuera ☕", inc_out_d:"¿Te apuntas?",
+  do_myself:"Me lo hago yo", no_thanks:"No, gracias", join:"¡Me apunto!", decline:"Ahora no", no_item:"Nada, gracias",
+  moodTitle:"Pon tu estado", moodDesc:"Dile a la oficina cómo estás.",
+  notifTitle:"Break Room 2324",
+  disconnected:"Desconectado. Recarga para volver.", taken:"Otra sesión tomó tu silla.",
+  leftMsg:"Saliste de la oficina. Hasta mañana.",
+  d_espresso:"Espresso", d_cortado:"Cortado", d_americano:"Americano", d_flatwhite:"Flat White", d_latte:"Latte", d_cappuccino:"Capuchino",
+  t_green:"Té verde", t_earlgrey:"Earl Grey", t_chai:"Chai", t_mint:"Té de menta",
+  i_water:"Agua", i_snack:"Snacks", i_fruit:"Fruta", i_sandwich:"Bocadillo", i_energy:"Bebida energética", i_chocolate:"Chocolate",
+  moods:["concentrado","cafeinado","en reunión","necesito café","taza #4","puritano del té","no molestar","a tope"],
+  banterAcc:["¡sí porfa!","eres un crack 🙏","me salvas la mañana","venga va","obvio","me leíste la mente"],
+  banterDec:["estoy bien, gracias","acabo de tomar","ya voy pasado","en una llamada, perdona","luego quizás","soy de té, pero gracias"],
+ }
+};
+let lang = "en";
+const t = (k,...a) => { let s = I[lang][k]; if(s===undefined) s=k; a.forEach(x=>s=s.replace("%s",x)); return s; };
+
+/* =========================================================================
+   map + world
+   ========================================================================= */
+const TILE=18, COLS=36, ROWS=30;
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+
+/* ---- tiles: 0 void(outside), 1 wall, 2 floor ---- */
+const tiles=[]; for(let r=0;r<ROWS;r++)tiles.push(new Array(COLS).fill(0));
+
+// rooms (floor): [x1,y1,x2,y2] inclusive + region tag — matches the office floor plan
+const ROOMS=[
+  {t:"meeting",    x1:3,  y1:6,  x2:6,  y2:9 },  // small meeting room (top-left)
+  {t:"terrace",    x1:2,  y1:11, x2:6,  y2:27},  // terrace strip (left)
+  {t:"main",       x1:8,  y1:6,  x2:23, y2:28},  // open desk area
+  {t:"wc_men",     x1:25, y1:9,  x2:29, y2:11},  // WC Men
+  {t:"wc_women",   x1:31, y1:9,  x2:34, y2:11},  // WC Women
+  {t:"bigmeeting", x1:25, y1:13, x2:34, y2:19},  // big meeting room
+  {t:"kitchen",    x1:24, y1:21, x2:34, y2:28},  // kitchen (bottom-right)
+];
+const region=[]; for(let r=0;r<ROWS;r++)region.push(new Array(COLS).fill(null));
+ROOMS.forEach(R=>{for(let r=R.y1;r<=R.y2;r++)for(let c=R.x1;c<=R.x2;c++){tiles[r][c]=2;region[r][c]=R.t;}});
+
+// auto-wall: every void tile touching a floor tile becomes a wall (outer shell + dividers)
+{const w=[];
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+   if(tiles[r][c]!==0)continue;
+   const touch=[[1,0],[-1,0],[0,1],[0,-1]].some(([dc,dr])=>{const nc=c+dc,nr=r+dr;
+     return nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&tiles[nr][nc]===2;});
+   if(touch)w.push([c,r]);
+ }
+ w.forEach(([c,r])=>tiles[r][c]=1);}
+
+// doors: punch holes in walls (the red-border squares in the plan)
+const DOORS=[
+  [7,8],   // small meeting room <-> main
+  [4,10],  // small meeting room <-> terrace
+  [7,13],  // terrace <-> main
+  [24,15], // main <-> big meeting room
+  [24,17], // main <-> big meeting room
+  [27,12], // big meeting <-> WC Men
+  [32,12], // big meeting <-> WC Women
+  [29,20], // big meeting <-> kitchen
+];
+DOORS.forEach(([c,r])=>{tiles[r][c]=2; if(!region[r][c])region[r][c]="door";});
+
+const ZONE_COLOR={meeting:"#14202a",terrace:"#16241c",main:"#10151d",wc_men:"#1a1f29",
+  wc_women:"#1a1f29",bigmeeting:"#161f2b",kitchen:"#1d1812",door:"#12161d"};
+const ZONE_LABEL=[
+  {t:"MEETING",c:3,r:6},{t:"TERRACE",c:2,r:11},{t:"WC M",c:25,r:9},{t:"WC W",c:31,r:9},
+  {t:"MEETING ROOM",c:25,r:13},{t:"KITCHEN",c:24,r:21},
+];
+
+// seats: id -> {c,r}  (two desk groups, 3 per side)
+const SEATS={
+  g1_t0:{c:11,r:12}, g1_t1:{c:13,r:12}, g1_t2:{c:15,r:12},   // Julian = g1_t2
+  g1_b0:{c:11,r:15}, g1_b1:{c:13,r:15}, g1_b2:{c:15,r:15},
+  g2_t0:{c:11,r:19}, g2_t1:{c:13,r:19}, g2_t2:{c:15,r:19},
+  g2_b0:{c:11,r:22}, g2_b1:{c:13,r:22}, g2_b2:{c:15,r:22},
+};
+
+// solid furniture blocks {c,r,w,h}
+const BLOCKS=[
+  {c:10,r:13,w:6,h:2},  // desk group 1 (brown)
+  {c:10,r:20,w:6,h:2},  // desk group 2 (brown)
+  {c:28,r:15,w:5,h:3},  // big meeting table
+  {c:4, r:7, w:2,h:2},  // small meeting table
+  {c:28,r:24,w:4,h:2},  // kitchen table (green)
+];
+const solid=new Set();
+for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(tiles[r][c]===1)solid.add(c+","+r);
+BLOCKS.forEach(b=>{for(let r=b.r;r<b.r+b.h;r++)for(let c=b.c;c<b.c+b.w;c++)solid.add(c+","+r);});
+
+// interactive objects {id,c,r,type,face,solid} — placed per the floor-plan markers
+const OBJ=[
+  {id:"coffee", c:33,r:27, type:"coffee", face:"☕", solid:1},   // orange rectangle
+  {id:"teapot", c:26,r:27, type:"teapot", face:"🫖", solid:1},   // green circle (kettle)
+  {id:"fridge", c:24,r:27, type:"fridge", face:"🧊", solid:1},   // red circle
+  {id:"water",  c:33,r:21, type:"water",  face:"🚰", solid:1},   // blue circle
+  {id:"kitchentable", c:30,r:24, type:"kitchentable", face:"🍽"},// green rectangle
+  {id:"tv",     c:29,r:14, type:"tv",     face:"📺"},
+  {id:"meeting",c:5, r:9,  type:"meeting",face:"📋"},
+  {id:"door",   c:16,r:5,  type:"door",   face:"🔶"},            // office door (orange diamond)
+];
+OBJ.forEach(o=>{if(o.solid)solid.add(o.c+","+o.r);});
+
+/* =========================================================================
+   players & me
+   ========================================================================= */
+let ME=null;                 // {id,name,role}
+let roster=[];               // [{id,name,role,seat}]
+const players=new Map();     // id -> {id,name,role,x,y,dir,mood}  (online)
+const player={x:0,y:0,dir:"down",speed:1.5,w:11,h:13};
+let started=false, frozen=true;
+
+const ROLE_FACE={boss:"🧑‍💼",pm:"🧑‍💻",support:"🎧",developer:"🧑‍💻"};
+function faceFor(id){const r=roster.find(x=>x.id===id);return r?(ROLE_FACE[r.role]||"🧑"):"🧑";}
+
+/* =========================================================================
+   networking
+   ========================================================================= */
+let ws=null;
+function connect(){
+  const proto=location.protocol==="https:"?"wss":"ws";
+  ws=new WebSocket(proto+"://"+location.host);
+  ws.onopen=()=>{ const s=SEATS[roster.find(r=>r.id===ME.id).seat];
+    player.x=s.c*TILE; player.y=s.r*TILE;
+    send({t:"join",id:ME.id,pass:authPw,x:player.x,y:player.y,dir:"down",mood:myMood}); };
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}onMsg(m);};
+  ws.onclose=()=>{ if(started) toast(t("disconnected"),true); };
+}
+function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
+
+function onMsg(m){
+  switch(m.t){
+    case "welcome":
+      roster=m.roster; ME=m.you;
+      m.users.forEach(u=>{ if(u.id!==ME.id) players.set(u.id,u); });
+      startGame();
+      break;
+    case "joined": if(m.user.id!==ME.id) players.set(m.user.id,m.user); refreshOnline(); break;
+    case "left": players.delete(m.id); refreshOnline(); break;
+    case "moved":{const p=players.get(m.id); if(p){p.x=m.x;p.y=m.y;p.dir=m.dir;} break;}
+    case "mood":{const p=players.get(m.id); if(p)p.mood=m.mood; break;}
+    case "request_open": openBaristaPanel(m); break;
+    case "incoming": showIncoming(m); break;
+    case "answer": recvAnswer(m); break;
+    case "error":
+      if(m.msg==="bad-auth"){ localStorage.removeItem(LS_AUTH); localStorage.removeItem(LS_USER);
+        authPw=""; started=false; frozen=true; $("#login").style.display="flex"; showPassword(t("pwBad")); }
+      else alert(m.msg);
+      break;
+  }
+}
+
+/* =========================================================================
+   rendering
+   ========================================================================= */
+function rr(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x|0,y|0,w,h);}
+function drawFloor(){
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const px=c*TILE,py=r*TILE,tv=tiles[r][c];
+    if(tv===0){ rr(px,py,TILE,TILE,"#05070a"); continue; }            // void / outside
+    if(tv===1){ rr(px,py,TILE,TILE,"#1c2532"); rr(px,py,TILE,3,"#27344a"); rr(px,py+TILE-2,TILE,2,"#0a0e15"); continue; }
+    let base=ZONE_COLOR[region[r][c]]||"#0e131b";
+    if((c+r)&1) base=shade(base,-6);                                  // subtle checker
+    rr(px,py,TILE,TILE,base);
+  }
+  ctx.font="bold 8px "+FONT; ctx.textAlign="left"; ctx.fillStyle="#ffffff12";
+  ZONE_LABEL.forEach(z=>ctx.fillText(z.t, z.c*TILE+3, z.r*TILE+11));
+}
+function shade(hex,d){ // hex like #rrggbb
+  const n=parseInt(hex.slice(1),16); let r=(n>>16)+d,g=((n>>8)&255)+d,b=(n&255)+d;
+  r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b));
+  return "#"+((r<<16)|(g<<8)|b).toString(16).padStart(6,"0");
+}
+function drawBlocks(){
+  BLOCKS.forEach(b=>{ const x=b.c*TILE,y=b.r*TILE,w=b.w*TILE,h=b.h*TILE;
+    rr(x,y,w,h,"#3a2c20"); rr(x,y,w,4,"#4d3a29"); rr(x,y+h-3,w,3,"#241a12"); rr(x+2,y+2,w-4,2,"#5a4632"); });
+}
+function drawMonitors(){
+  // a desk monitor on the table edge facing every seat
+  for(const id in SEATS){
+    const s=SEATS[id];
+    const top=(s.r===12||s.r===19);           // top-row seats face down, bottom face up
+    const ty=top?(s.r+1)*TILE:(s.r-1)*TILE;   // the table tile in front of the seat
+    const x=s.c*TILE;
+    const sy=top?ty+2:ty+TILE-13;
+    rr(x+2,sy,14,11,"#0c1119");               // bezel
+    rr(x+3,sy+1,12,8,"#173b4d");              // screen
+    rr(x+3,sy+1,12,2,"#2c6e87");              // top glow line
+    rr(x+5,sy+3,7,1,"#3fae8e");               // fake text line
+    rr(x+5,sy+5,5,1,"#2c6e87");
+    rr(x+8,sy+11,2,2,"#3a4757");              // stand
+    rr(x+6,sy+13,6,1,"#222d3b");              // base
+  }
+}
+function drawObjects(){
+  ctx.textAlign="center";
+  OBJ.forEach(o=>{ const x=o.c*TILE,y=o.r*TILE;
+    let col="#566"; if(o.type==="coffee")col="#b5462f"; if(o.type==="teapot")col="#3a7d5d";
+    if(o.type==="fridge")col="#cdd6e0"; if(o.type==="water")col="#4a8fb5"; if(o.type==="door")col="#7a5a3a";
+    if(o.type==="kitchentable"||o.type==="tv"||o.type==="meeting")col=null;
+    if(col){ rr(x+1,y-3,TILE-2,TILE,col); rr(x+1,y-3,TILE-2,3,"#ffffff30");
+      if(o.type==="teapot"){rr(x+TILE-3,y+1,4,4,col);rr(x+5,y-6,6,3,col);}
+      if(o.type==="coffee"){rr(x+4,y+9,10,4,"#1a1a1a");}
+      if(o.type==="fridge"){rr(x+TILE-4,y+2,2,9,"#8893a0");}
+    }
+    ctx.font="12px "+FONT; ctx.fillStyle="#fff"; ctx.fillText(o.face, x+TILE/2, y+(col?-5:11));
+  });
+}
+function drawAvatar(x,y,dir,color,name,mood,isMe){
+  rr(x+1,y,9,4,"#2c3550"); rr(x+2,y+1,7,4,"#e8b88a"); rr(x,y+5,11,8,color);
+  rr(x+1,y+13,3,2,"#23324a"); rr(x+7,y+13,3,2,"#23324a");
+  ctx.fillStyle="#1a2030";
+  if(dir==="down"){rr(x+3,y+3,1,1,"#1a2030");rr(x+6,y+3,1,1,"#1a2030");}
+  else if(dir==="left")rr(x+2,y+3,1,1,"#1a2030");
+  else if(dir==="right")rr(x+7,y+3,1,1,"#1a2030");
+  // name tag
+  ctx.font="bold 8px "+FONT; ctx.textAlign="center";
+  const tagY=y-6;
+  ctx.fillStyle=isMe?"#f4b740":"#dfe6ef";
+  ctx.fillText(name, x+5, tagY);
+  if(mood){ ctx.font="7px "+FONT; ctx.fillStyle="#8b97a8"; ctx.fillText("· "+mood+" ·", x+5, tagY-9); }
+}
+const PCOL=["#3d7dd8","#d85a7d","#5dbb74","#c98a3d","#9b6cd8","#3db8b8","#d8a23d","#7d8cd8","#c95d5d","#5da8d8"];
+function colorFor(id){let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;return PCOL[h%PCOL.length];}
+
+let FONT='ui-monospace,Menlo,monospace';
+function render(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  drawFloor(); drawBlocks(); drawMonitors(); drawObjects();
+  if(!started)return;
+  // collect drawables: online players (others), offline bots at seats, me
+  const draw=[];
+  roster.forEach(r=>{
+    if(r.id===ME.id)return;
+    const p=players.get(r.id);           // only render connected colleagues
+    if(p) draw.push({x:p.x,y:p.y,dir:p.dir,color:colorFor(r.id),name:r.name,mood:p.mood,me:0});
+  });
+  draw.push({x:player.x,y:player.y,dir:player.dir,color:colorFor(ME.id),name:ME.name,mood:myMood,me:1});
+  draw.sort((a,b)=>a.y-b.y);
+  draw.forEach(d=>drawAvatar(d.x,d.y,d.dir,d.color,d.name,d.mood,d.me));
+}
+
+/* =========================================================================
+   movement + interaction
+   ========================================================================= */
+const keys={};
+function blocked(px,py){
+  const c1=(px/TILE)|0,r1=(py/TILE)|0,c2=((px+player.w-1)/TILE)|0,r2=((py+player.h-1)/TILE)|0;
+  for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){if(c<0||r<0||c>=COLS||r>=ROWS)return true;if(solid.has(c+","+r))return true;}
+  return false;
+}
+let lastSent=0;
+function update(ts){
+  if(!frozen&&started){
+    let dx=0,dy=0;
+    if(keys.left){dx-=player.speed;player.dir="left";}
+    if(keys.right){dx+=player.speed;player.dir="right";}
+    if(keys.up){dy-=player.speed;player.dir="up";}
+    if(keys.down){dy+=player.speed;player.dir="down";}
+    if(dx&&!blocked(player.x+dx,player.y))player.x+=dx;
+    if(dy&&!blocked(player.x,player.y+dy))player.y+=dy;
+    if((dx||dy)&&ts-lastSent>70){lastSent=ts;send({t:"move",x:player.x|0,y:player.y|0,dir:player.dir});}
+    updatePrompt();
+  }
+}
+let nearObj=null;
+function nearestObj(){
+  const cx=player.x+player.w/2,cy=player.y+player.h/2; let best=null,bd=1e9;
+  OBJ.forEach(o=>{const ox=o.c*TILE+TILE/2,oy=o.r*TILE+TILE/2;const d=Math.hypot(cx-ox,cy-oy);if(d<bd){bd=d;best=o;}});
+  // own desk
+  const seat=SEATS[roster.find(r=>r.id===ME.id)?.seat||""];
+  if(seat){const sx=seat.c*TILE+TILE/2,sy=seat.r*TILE+TILE/2;const d=Math.hypot(cx-sx,cy-sy);if(d<bd&&d<TILE*1.4)return {desk:1};}
+  return bd<TILE*1.7?best:null;
+}
+const promptEl=document.getElementById("prompt");
+function updatePrompt(){
+  if(anyModal()){promptEl.style.display="none";return;}
+  const o=nearestObj(); nearObj=o;
+  if(o){ promptEl.style.display="block";
+    promptEl.innerHTML=t("interactWith", o.desk?t("o_desk",ME.name):t("o_"+o.type)); }
+  else promptEl.style.display="none";
+}
+
+/* =========================================================================
+   action menus
+   ========================================================================= */
+const $=s=>document.querySelector(s);
+function anyModal(){return document.querySelector(".modal.show")||$("#login").style.display!=="none"&&!started;}
+function showModal(id){document.querySelectorAll(".modal").forEach(m=>m.classList.remove("show"));$("#"+id).classList.add("show");promptEl.style.display="none";}
+function hideModals(){document.querySelectorAll(".modal").forEach(m=>m.classList.remove("show"));updatePrompt();}
+
+function interact(){
+  if(anyModal())return;
+  const o=nearObj; if(!o)return;
+  if(o.desk){ openMood(); return; }
+  openAction(o);
+}
+function openAction(o){
+  $("#actFace").textContent=o.face;
+  $("#actTitle").textContent=t("o_"+o.type);
+  $("#actDesc").textContent=t("o_"+o.type+"_d");
+  const btns=$("#actBtns"); btns.innerHTML="";
+  const add=(label,cls,fn)=>{const b=document.createElement("button");b.className="btn"+(cls?" "+cls:"");b.textContent=label;b.onclick=fn;btns.appendChild(b);};
+  switch(o.type){
+    case "coffee":
+      add(t("a_offer_coffee"),"amber full",()=>startRequest("coffee"));
+      add(t("a_self_coffee"),"",()=>{selfServe("coffee");});
+      break;
+    case "teapot":
+      add(t("a_offer_tea"),"amber full",()=>startRequest("tea"));
+      add(t("a_propfind"),"",()=>teapotGag("propfind"));
+      add(t("a_demand_coffee"),"red",()=>teapotGag("418"));
+      break;
+    case "fridge": case "kitchentable":
+      add(t("a_invite_eat"),"amber full",()=>startRequest("eat"));
+      add(t("a_grab_food"),"",()=>{soloReceipt("GET","/fridge/snack","200 OK","s2");});
+      break;
+    case "water": add(t("a_water"),"amber full",()=>{soloReceipt("GET","/water","200 OK","s2");}); break;
+    case "tv": add(t("a_tv_watch"),"amber full",()=>{soloReceipt("GET","/tv?channel=focus","200 OK","s2");}); break;
+    case "meeting": add(t("a_meet"),"amber full",()=>{soloReceipt("PROPFIND","/room/small","207 Multi-Status","s2");}); break;
+    case "door":
+      add(t("a_mercadona"),"full",()=>startRequest("mercadona"));
+      add(t("a_coffee_out"),"full",()=>startRequest("coffee_outside"));
+      add(t("a_leave"),"red full",()=>doLeave());
+      break;
+  }
+  add(t("a_back"),"",hideModals);
+  showModal("mAct");
+}
+function soloReceipt(method,target,status,cls){
+  $("#actBtns").innerHTML="";
+  $("#actDesc").innerHTML=`<div class="receipt">${rcpt(method,target,null,status,cls)}</div>`;
+  const b=document.createElement("button");b.className="btn amber full";b.textContent="✓";b.onclick=hideModals;$("#actBtns").appendChild(b);
+}
+function teapotGag(kind){
+  $("#actBtns").innerHTML="";
+  if(kind==="418"){ $("#actDesc").innerHTML=`<p class="em">418 I'm a teapot.</p><div class="receipt">${rcpt("BREW","/pot-2",null,"418 I'm a teapot","s418",'<span class="cm"># the entity body is short and stout</span>')}</div>`; }
+  else { $("#actDesc").innerHTML=`<div class="receipt">${rcpt("PROPFIND","/pot-0",null,"207 Multi-Status","s2",'<span class="cm"># &lt;tea/&gt;&lt;dignity/&gt;&lt;contempt level="mild"/&gt;</span>')}</div>`; }
+  const b=document.createElement("button");b.className="btn amber full";b.textContent="✓";b.onclick=hideModals;$("#actBtns").appendChild(b);
+}
+function selfServe(kind){
+  hideModals();
+  soloReceiptModal("BREW","/pot-2",["self"],"200 OK","s2");
+}
+function soloReceiptModal(method,target,adds,status,cls){
+  $("#actFace").textContent="☕"; $("#actTitle").textContent=t("o_coffee");
+  $("#actDesc").innerHTML=`<div class="receipt">${rcpt(method,target,adds,status,cls)}</div>`;
+  $("#actBtns").innerHTML="";
+  const b=document.createElement("button");b.className="btn amber full";b.textContent="✓";b.onclick=hideModals;$("#actBtns").appendChild(b);
+  showModal("mAct");
+}
+
+/* ----- HTCPCP receipt formatter ----- */
+function rcpt(method,target,adds,statusLine,sClass,extra){
+  let h=`<span class="req">${method} ${target} HTCPCP/1.0</span>\n`;
+  h+=`<span class="hk">Host:</span> kitchen.lumibit.local\n`;
+  if(adds&&adds.length)h+=`<span class="hk">Accept-Additions:</span> ${adds.join(", ")}\n`;
+  if(method==="BREW")h+=`<span class="hk">Content-Type:</span> message/coffeepot\n`;
+  h+=`<span class="cm">────────────</span>\n<span class="${sClass}">HTCPCP/1.0 ${statusLine}</span>`;
+  if(extra)h+="\n"+extra;
+  return h;
+}
+
+/* =========================================================================
+   request flow (requester / barista side)
+   ========================================================================= */
+let activeReq=null; // {reqId, kind, answers:Map(id->{accept,detail,banter,bot,name})}
+function startRequest(kind){ hideModals(); send({t:"request",kind}); }
+
+function openBaristaPanel(m){
+  activeReq={reqId:m.reqId, kind:m.kind, recipients:m.recipients, answers:new Map()};
+  const titleK={coffee:"bar_coffee",tea:"bar_tea",eat:"bar_eat",mercadona:"bar_merc",coffee_outside:"bar_out"}[m.kind];
+  const descK ={coffee:"bar_coffee_d",tea:"bar_tea_d",eat:"bar_eat_d",mercadona:"bar_merc_d",coffee_outside:"bar_out_d"}[m.kind];
+  const face ={coffee:"☕",tea:"🫖",eat:"🍽",mercadona:"🛒",coffee_outside:"☕"}[m.kind];
+  $("#barFace").textContent=face; $("#barTitle").textContent=t(titleK); $("#barDesc").textContent=t(descK);
+  const method=m.kind==="coffee"?"BREW":m.kind==="tea"?"BREW":m.kind==="eat"?"POST":"GET";
+  const target=m.kind==="coffee"?"/pot-2?round":m.kind==="tea"?"/pot-0?tea":m.kind==="eat"?"/lunch":m.kind==="mercadona"?"/errand/mercadona":"/coffee-run";
+  $("#barRcpt").innerHTML=rcpt(method,target,null,"1xx Broadcasting…","s2",`<span class="cm"># asking ${m.recipients.length} colleagues</span>`);
+  renderOrders();
+  showModal("mBar");
+}
+function renderOrders(){
+  const box=$("#barOrders"); box.innerHTML="";
+  if(!activeReq){return;}
+  if(activeReq.recipients.length===0){box.innerHTML=`<div class="order">${t("ordersNone")}</div>`;return;}
+  activeReq.recipients.forEach(id=>{
+    const r=roster.find(x=>x.id===id); const a=activeReq.answers.get(id);
+    const row=document.createElement("div"); row.className="order";
+    let st,cls,ban="";
+    if(!a){st=t("pending");cls="pend";}
+    else if(!a.accept){st=t("declined");cls="dec";ban=a.banter>=0?I[lang].banterDec[a.banter%6]:"";}
+    else if(a.detail==="self"){st=t("will_self");cls="self";ban=a.banter>=0?I[lang].banterAcc[a.banter%6]:"";}
+    else { cls="acc"; ban=a.banter>=0?I[lang].banterAcc[a.banter%6]:"";
+      st = a.detail? (t("wants")+" "+localizeDetail(activeReq.kind,a.detail)) : t("joining"); }
+    row.innerHTML=`<span class="av">${(r?r.name[0]:"?")}</span>
+      <span><b>${r?r.name:id}</b>${ban?`<span class="ban">"${ban}"</span>`:""}</span>
+      <span class="st ${cls}">${st}</span>`;
+    box.appendChild(row);
+  });
+}
+function localizeDetail(kind,detail){
+  if(kind==="coffee")return t("d_"+detail);
+  if(kind==="tea")return t("t_"+detail);
+  if(kind==="mercadona")return t("i_"+detail);
+  return detail;
+}
+function recvAnswer(m){
+  if(!activeReq||m.reqId!==activeReq.reqId)return;
+  activeReq.answers.set(m.fromId,{accept:m.accept,detail:m.detail,banter:m.banter,bot:m.bot,name:m.fromName});
+  renderOrders();
+}
+
+/* =========================================================================
+   incoming requests (recipient side)
+   ========================================================================= */
+function showIncoming(m){
+  const titleK={coffee:"inc_coffee",tea:"inc_tea",eat:"inc_eat",mercadona:"inc_merc",coffee_outside:"inc_out"}[m.kind];
+  const descK ={coffee:"inc_coffee_d",tea:"inc_tea_d",eat:"inc_eat_d",mercadona:"inc_merc_d",coffee_outside:"inc_out_d"}[m.kind];
+  const face ={coffee:"☕",tea:"🫖",eat:"🍽",mercadona:"🛒",coffee_outside:"☕"}[m.kind];
+  $("#incFace").textContent=face;
+  $("#incTitle").innerHTML=t(titleK,m.fromName);
+  $("#incDesc").textContent=t(descK);
+  const btns=$("#incBtns"); btns.innerHTML="";
+  const respond=(accept,detail)=>{send({t:"respond",reqId:m.reqId,toId:m.fromId,accept,detail});hideModals();};
+  const add=(label,cls,fn)=>{const b=document.createElement("button");b.className="btn"+(cls?" "+cls:"");b.textContent=label;b.onclick=fn;btns.appendChild(b);};
+  if(m.kind==="coffee"){
+    ["espresso","cortado","americano","flatwhite","latte","cappuccino"].forEach(d=>add(t("d_"+d),"",()=>respond(true,d)));
+    add(t("do_myself"),"full",()=>respond(true,"self")); add(t("no_thanks"),"red full",()=>respond(false));
+  }else if(m.kind==="tea"){
+    ["green","earlgrey","chai","mint"].forEach(d=>add(t("t_"+d),"",()=>respond(true,d)));
+    add(t("do_myself"),"full",()=>respond(true,"self")); add(t("no_thanks"),"red full",()=>respond(false));
+  }else if(m.kind==="mercadona"){
+    ["water","snack","fruit","sandwich","energy","chocolate"].forEach(d=>add(t("i_"+d),"",()=>respond(true,d)));
+    add(t("no_item"),"red full",()=>respond(false));
+  }else{ // eat, coffee_outside
+    add(t("join"),"grn full",()=>respond(true)); add(t("decline"),"red full",()=>respond(false));
+  }
+  showModal("mInc");
+  notify(t(titleK,m.fromName).replace(/<[^>]+>/g,""), t(descK));
+}
+
+/* =========================================================================
+   mood + leave
+   ========================================================================= */
+let myMood="";
+function openMood(){
+  $("#moodTitle").textContent=t("moodTitle"); $("#moodDesc").textContent=t("moodDesc");
+  const btns=$("#moodBtns"); btns.innerHTML="";
+  I[lang].moods.forEach(mo=>{const b=document.createElement("button");b.className="btn";b.textContent=mo;
+    b.onclick=()=>{myMood=mo;send({t:"mood",mood:mo});$("#moodTxt").textContent=mo;hideModals();};btns.appendChild(b);});
+  const c=document.createElement("button");c.className="btn red full";c.textContent=t("a_back");c.onclick=hideModals;btns.appendChild(c);
+  showModal("mMood");
+}
+function doLeave(){ send({t:"leaving"}); try{ws.close();}catch{}
+  localStorage.removeItem(LS_USER);     // forget seat so the roster shows again; keep auth
+  toast(t("leftMsg"),true); setTimeout(()=>location.reload(),600); }
+
+/* =========================================================================
+   notifications
+   ========================================================================= */
+let notifOn=false;
+function setNotif(on){ notifOn=on; $("#notif").classList.toggle("on",on); $("#notifTxt").textContent=on?t("notifOn"):t("notifOff"); }
+$("#notif").onclick=async()=>{
+  if(!("Notification"in window)){toast("notifications unsupported");return;}
+  if(Notification.permission==="granted"){setNotif(!notifOn);}
+  else if(Notification.permission==="denied"){toast("notifications blocked in browser settings");return;}
+  else{const p=await Notification.requestPermission();setNotif(p==="granted");}
+};
+// if the browser already granted permission, turn the in-app bell on by default
+if(("Notification"in window)&&Notification.permission==="granted") setNotif(true);
+
+function notify(title,body){
+  if(!notifOn||!("Notification"in window)||Notification.permission!=="granted")return;
+  const t1=t("notifTitle")+" · "+title;
+  const opts={body,tag:"br2324",renotify:true,silent:false};
+  try{
+    const n=new Notification(t1,opts);
+    n.onclick=()=>{window.focus();n.close();};
+  }catch(e){
+    // some browsers (mobile / strict) only allow notifications via the service worker
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(reg=>reg.showNotification(t1,opts)).catch(()=>{});
+    }
+  }
+}
+
+/* =========================================================================
+   toast
+   ========================================================================= */
+let toastTimer=null;
+function toast(html,sticky){const el=$("#toast");el.innerHTML=html;el.style.display="block";
+  clearTimeout(toastTimer); if(!sticky)toastTimer=setTimeout(()=>el.style.display="none",3500);}
+
+/* =========================================================================
+   input
+   ========================================================================= */
+const KMAP={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",a:"left",s:"down",d:"right",W:"up",A:"left",S:"down",D:"right"};
+document.addEventListener("keydown",e=>{
+  if(!started)return;
+  if(anyModal()){ if(e.key==="Escape")hideModals(); return; }
+  if(KMAP[e.key]){keys[KMAP[e.key]]=true;e.preventDefault();return;}
+  if(e.key.toLowerCase()==="e"||e.key==="Enter")interact();
+});
+document.addEventListener("keyup",e=>{if(KMAP[e.key]){keys[KMAP[e.key]]=false;}});
+// touch pad
+document.querySelectorAll("#pad button").forEach(b=>{
+  const k=b.dataset.k;
+  const on=e=>{e.preventDefault(); if(k==="e"){interact();return;} keys[k]=true;};
+  const off=e=>{e.preventDefault(); if(k!=="e")keys[k]=false;};
+  b.addEventListener("touchstart",on);b.addEventListener("touchend",off);
+  b.addEventListener("mousedown",on);b.addEventListener("mouseup",off);b.addEventListener("mouseleave",off);
+});
+if("ontouchstart"in window)$("#pad").style.display="block";
+$("#barClose").onclick=()=>{activeReq=null;hideModals();};
+
+/* =========================================================================
+   login + boot
+   ========================================================================= */
+function buildLogin(){
+  // fetch roster by opening a throwaway socket? simpler: hardcode mirror for login display, server confirms on join
+  const RMIRROR=[
+   {id:"alina",name:"Alina",role:"developer"},{id:"dani",name:"Dani",role:"developer"},
+   {id:"jaume",name:"Jaume",role:"developer"},{id:"jorge",name:"Jorge",role:"developer"},
+   {id:"gonzalo",name:"Gonzalo",role:"developer"},{id:"adam",name:"Adam",role:"developer"},
+   {id:"mark",name:"Mark",role:"pm"},{id:"julia",name:"Julia",role:"developer"},
+   {id:"isa",name:"Isa",role:"support"},{id:"julian",name:"Julian",role:"boss"},
+  ];
+  const box=$("#roster"); box.innerHTML="";
+  RMIRROR.forEach(u=>{
+    const d=document.createElement("div"); d.className="ru";
+    d.innerHTML=`<div class="dot" id="dot_${u.id}"></div><div class="em">${ROLE_FACE[u.role]||"🧑"}</div>
+      <div class="n">${u.name}</div><div class="r">${u.role}</div>`;
+    d.onclick=()=>pickUser(u);
+    box.appendChild(d);
+  });
+}
+function pickUser(u){
+  // authoritative roster arrives on welcome; pre-seed seat mirror so connect() can place spawn.
+  ME={id:u.id,name:u.name,role:u.role};
+  roster=ROSTER_SEATS;
+  localStorage.setItem(LS_USER,u.id);   // remember the chosen seat
+  connect();
+}
+// seat mirror for spawn before welcome (matches server ROSTER)
+const ROSTER_SEATS=[
+  {id:"julian",name:"Julian",role:"boss",seat:"g1_t2"},
+  {id:"alina",name:"Alina",role:"developer",seat:"g1_b0"},
+  {id:"dani",name:"Dani",role:"developer",seat:"g1_b1"},
+  {id:"jaume",name:"Jaume",role:"developer",seat:"g1_b2"},
+  {id:"jorge",name:"Jorge",role:"developer",seat:"g2_t0"},
+  {id:"gonzalo",name:"Gonzalo",role:"developer",seat:"g2_t1"},
+  {id:"adam",name:"Adam",role:"developer",seat:"g2_t2"},
+  {id:"isa",name:"Isa",role:"support",seat:"g2_b0"},
+  {id:"julia",name:"Julia",role:"developer",seat:"g2_b1"},
+  {id:"mark",name:"Mark",role:"pm",seat:"g2_b2"},
+];
+function startGame(){
+  started=true; frozen=false;
+  $("#login").style.display="none";
+  $("#whoami").innerHTML="🧑 <b>"+ME.name+"</b>";
+  refreshOnline();
+}
+function refreshOnline(){ $("#onlineCount").textContent=t("onlineN",players.size+1); }
+
+function applyI18n(){
+  document.documentElement.lang=lang;
+  $("#sub").textContent=t("sub"); $("#foot").textContent=t("foot");
+  $("#pwBtn").textContent=t("pwBtn"); $("#pwInput").placeholder=t("pwPlaceholder");
+  $("#loginSub").textContent = loginPhase==="pw" ? t("pwPrompt") : t("loginSub");
+  $("#enBtn").classList.toggle("on",lang==="en"); $("#esBtn").classList.toggle("on",lang==="es");
+  $("#notifTxt").textContent=notifOn?t("notifOn"):t("notifOff");
+  if(started)refreshOnline();
+}
+function setLang(l){lang=l;applyI18n();} window.setLang=setLang;
+$("#moodBtn").onclick=()=>{ if(started)openMood(); };
+
+/* ---- password gate + persisted auth/user ---- */
+const LS_AUTH="br2324_auth", LS_USER="br2324_user";
+let authPw="", loginPhase="pw";
+function showPassword(err){
+  loginPhase="pw";
+  $("#pwWrap").style.display="flex"; $("#roster").style.display="none";
+  $("#loginSub").textContent=t("pwPrompt"); $("#pwErr").textContent=err||"";
+  $("#pwInput").value=""; setTimeout(()=>$("#pwInput").focus(),60);
+}
+function showRoster(){
+  loginPhase="roster";
+  $("#pwWrap").style.display="none"; $("#roster").style.display="grid";
+  $("#loginSub").textContent=t("loginSub");
+}
+async function submitPw(){
+  const pw=$("#pwInput").value; if(!pw)return;
+  $("#pwErr").textContent="…";
+  try{
+    const r=await fetch("/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pw})});
+    const j=await r.json();
+    if(j.ok){ authPw=pw; localStorage.setItem(LS_AUTH,pw); showRoster(); }
+    else showPassword(t("pwBad"));
+  }catch(e){ showPassword(t("pwBad")); }
+}
+$("#pwBtn").onclick=submitPw;
+$("#pwInput").addEventListener("keydown",e=>{ if(e.key==="Enter")submitPw(); });
+
+function loop(ts){update(ts);render();requestAnimationFrame(loop);}
+
+buildLogin(); applyI18n(); requestAnimationFrame(loop);
+(function initAuth(){
+  const savedAuth=localStorage.getItem(LS_AUTH);
+  if(savedAuth){
+    authPw=savedAuth;
+    const savedUser=localStorage.getItem(LS_USER);
+    const u=savedUser && ROSTER_SEATS.find(x=>x.id===savedUser);
+    if(u){ showRoster(); pickUser(u); return; }   // auto-login the remembered seat
+    showRoster();
+  } else showPassword();
+})();
+</script>
+</body>
+</html>
