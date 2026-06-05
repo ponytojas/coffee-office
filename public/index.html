@@ -49,6 +49,10 @@
   .btn.amber{background:var(--amber);color:#160f04;border-color:var(--amber);font-weight:700}
   .btn.grn{border-color:#1e5236;color:var(--grn)} .btn.red{border-color:#5a2327;color:var(--red)}
   .btn.full{flex-basis:100%}
+  .freetext{flex-basis:100%;width:100%;background:#0c1017;border:1px solid var(--line);color:var(--ink);
+    border-radius:9px;padding:10px 12px;font-family:var(--mono);font-size:13px}
+  .freetext:focus{outline:none;border-color:var(--amber)}
+  .freetext::placeholder{color:var(--dim)}
   .receipt{margin:10px 0;background:#06090e;border:1px solid #1b2330;border-radius:8px;padding:9px 11px;
     font-size:12px;line-height:1.55;white-space:pre-wrap}
   .receipt .req{color:var(--blue)} .receipt .hk{color:var(--pur)} .receipt .cm{color:var(--dim)}
@@ -101,6 +105,7 @@
   <div class="topbar">
     <div class="brand"><div class="b">☕</div><div class="nm">LUMIBIT<small id="sub">BREAK ROOM 2324 · HTCPCP</small></div></div>
     <div class="spacer"></div>
+    <div class="pill on" id="sound" title="sounds">🔊</div>
     <div class="pill" id="notif" title="notifications">🔔 <span id="notifTxt">OFF</span></div>
     <div class="pill" id="moodBtn">😐 <span id="moodTxt">—</span></div>
     <div class="lang">
@@ -193,6 +198,7 @@ const I = {
   o_tv:"TV Room", o_tv_d:"Big table, bigger meetings.",
   o_meeting:"Small Room", o_meeting_d:"Two chairs. One difficult conversation.",
   o_door:"Office Door", o_door_d:"The threshold. Choose your exit.",
+  o_smoke:"Smoking Spot", o_smoke_d:"Your private corner of the terrace. Reserved.",
   o_desk:"%s's desk",
   // actions
   a_offer_coffee:"☕ Offer coffee to the office", a_self_coffee:"Just make mine",
@@ -200,7 +206,8 @@ const I = {
   a_invite_eat:"🍽 Invite the office to eat", a_grab_food:"Grab a snack",
   a_water:"💧 Drink water", a_meet:"📋 Call a quick sync", a_tv_watch:"📺 Put something on",
   a_leave:"🚪 I'm leaving (log out)", a_mercadona:"🛒 Going to Mercadona", a_coffee_out:"☕ Coffee outside",
-  a_sit:"💺 Sit at your desk", a_back:"Back",
+  a_smoke:"🚬 Step out for a smoke", a_sit:"💺 Sit at your desk", a_back:"Back",
+  merc_ph:"type what you want…", merc_send:"Ask for this",
   // barista panel titles
   bar_coffee:"You're making coffee", bar_tea:"You're brewing tea",
   bar_eat:"You called everyone to eat", bar_merc:"Mercadona run", bar_out:"Coffee outside",
@@ -224,7 +231,7 @@ const I = {
   disconnected:"Disconnected. Reload to rejoin.", taken:"That seat just got taken over by another login.",
   leftMsg:"You left the office. See you tomorrow.",
   // drinks / teas / items
-  d_espresso:"Espresso", d_cortado:"Cortado", d_americano:"Americano", d_flatwhite:"Flat White", d_latte:"Latte", d_cappuccino:"Cappuccino",
+  d_espresso:"Espresso", d_cortado:"Cortado", d_americano:"Americano", d_flatwhite:"Flat White", d_latte:"Latte", d_cappuccino:"Cappuccino", d_decaf:"Decaf",
   t_green:"Green tea", t_earlgrey:"Earl Grey", t_chai:"Chai", t_mint:"Mint tea",
   i_water:"Water", i_snack:"Snacks", i_fruit:"Fruit", i_sandwich:"Sandwich", i_energy:"Energy drink", i_chocolate:"Chocolate",
   moods:["heads-down","caffeinated","in a meeting","need coffee","cup #4","tea purist","do not disturb","vibing"],
@@ -246,13 +253,15 @@ const I = {
   o_tv:"Sala de TV", o_tv_d:"Mesa grande, reuniones más grandes.",
   o_meeting:"Sala Pequeña", o_meeting_d:"Dos sillas. Una conversación difícil.",
   o_door:"Puerta de la Oficina", o_door_d:"El umbral. Elige tu salida.",
+  o_smoke:"Rincón de Fumar", o_smoke_d:"Tu esquina privada de la terraza. Reservado.",
   o_desk:"Escritorio de %s",
   a_offer_coffee:"☕ Invitar café a la oficina", a_self_coffee:"Solo el mío",
   a_offer_tea:"🫖 Invitar té a la oficina", a_propfind:"PROPFIND a la tetera", a_demand_coffee:"Exigir café (no lo hagas)",
   a_invite_eat:"🍽 Invitar a comer", a_grab_food:"Coger un snack",
   a_water:"💧 Beber agua", a_meet:"📋 Sync rápido", a_tv_watch:"📺 Poner algo",
   a_leave:"🚪 Me voy (cerrar sesión)", a_mercadona:"🛒 Ir a Mercadona", a_coffee_out:"☕ Café fuera",
-  a_sit:"💺 Sentarte en tu sitio", a_back:"Volver",
+  a_smoke:"🚬 Salir a fumar", a_sit:"💺 Sentarte en tu sitio", a_back:"Volver",
+  merc_ph:"escribe lo que quieras…", merc_send:"Pedir esto",
   bar_coffee:"Estás haciendo café", bar_tea:"Estás preparando té",
   bar_eat:"Llamaste a todos a comer", bar_merc:"Viaje a Mercadona", bar_out:"Café fuera",
   bar_coffee_d:"Preguntando a la oficina. Los pedidos aparecen abajo.",
@@ -270,7 +279,7 @@ const I = {
   notifTitle:"Break Room 2324",
   disconnected:"Desconectado. Recarga para volver.", taken:"Otra sesión tomó tu silla.",
   leftMsg:"Saliste de la oficina. Hasta mañana.",
-  d_espresso:"Espresso", d_cortado:"Cortado", d_americano:"Americano", d_flatwhite:"Flat White", d_latte:"Latte", d_cappuccino:"Capuchino",
+  d_espresso:"Espresso", d_cortado:"Cortado", d_americano:"Americano", d_flatwhite:"Flat White", d_latte:"Latte", d_cappuccino:"Capuchino", d_decaf:"Descafeinado",
   t_green:"Té verde", t_earlgrey:"Earl Grey", t_chai:"Chai", t_mint:"Té de menta",
   i_water:"Agua", i_snack:"Snacks", i_fruit:"Fruta", i_sandwich:"Bocadillo", i_energy:"Bebida energética", i_chocolate:"Chocolate",
   moods:["concentrado","cafeinado","en reunión","necesito café","taza #4","puritano del té","no molestar","a tope"],
@@ -363,6 +372,7 @@ const OBJ=[
   {id:"tv",     c:29,r:14, type:"tv",     face:"📺"},
   {id:"meeting",c:5, r:9,  type:"meeting",face:"📋"},
   {id:"door",   c:16,r:5,  type:"door",   face:"🔶"},            // office door (orange diamond)
+  {id:"smoke",  c:3, r:25, type:"smoke",  face:"🚬", only:["jorge","dani"]}, // terrace, admins only
 ];
 OBJ.forEach(o=>{if(o.solid)solid.add(o.c+","+o.r);});
 
@@ -459,10 +469,11 @@ function drawMonitors(){
 }
 function drawObjects(){
   ctx.textAlign="center";
-  OBJ.forEach(o=>{ const x=o.c*TILE,y=o.r*TILE;
+  OBJ.forEach(o=>{ if(o.only&&(!ME||!o.only.includes(ME.id)))return;   // restricted objects (smoke spot)
+    const x=o.c*TILE,y=o.r*TILE;
     let col="#566"; if(o.type==="coffee")col="#b5462f"; if(o.type==="teapot")col="#3a7d5d";
     if(o.type==="fridge")col="#cdd6e0"; if(o.type==="water")col="#4a8fb5"; if(o.type==="door")col="#7a5a3a";
-    if(o.type==="kitchentable"||o.type==="tv"||o.type==="meeting")col=null;
+    if(o.type==="kitchentable"||o.type==="tv"||o.type==="meeting"||o.type==="smoke")col=null;
     if(col){ rr(x+1,y-3,TILE-2,TILE,col); rr(x+1,y-3,TILE-2,3,"#ffffff30");
       if(o.type==="teapot"){rr(x+TILE-3,y+1,4,4,col);rr(x+5,y-6,6,3,col);}
       if(o.type==="coffee"){rr(x+4,y+9,10,4,"#1a1a1a");}
@@ -531,7 +542,8 @@ function update(ts){
 let nearObj=null;
 function nearestObj(){
   const cx=player.x+player.w/2,cy=player.y+player.h/2; let best=null,bd=1e9;
-  OBJ.forEach(o=>{const ox=o.c*TILE+TILE/2,oy=o.r*TILE+TILE/2;const d=Math.hypot(cx-ox,cy-oy);if(d<bd){bd=d;best=o;}});
+  OBJ.forEach(o=>{ if(o.only&&(!ME||!o.only.includes(ME.id)))return;   // restricted objects
+    const ox=o.c*TILE+TILE/2,oy=o.r*TILE+TILE/2;const d=Math.hypot(cx-ox,cy-oy);if(d<bd){bd=d;best=o;}});
   // own desk
   const seat=SEATS[roster.find(r=>r.id===ME.id)?.seat||""];
   if(seat){const sx=seat.c*TILE+TILE/2,sy=seat.r*TILE+TILE/2;const d=Math.hypot(cx-sx,cy-sy);if(d<bd&&d<TILE*1.4)return {desk:1};}
@@ -583,6 +595,9 @@ function openAction(o){
     case "water": add(t("a_water"),"amber full",()=>{soloReceipt("GET","/water","200 OK","s2");}); break;
     case "tv": add(t("a_tv_watch"),"amber full",()=>{soloReceipt("GET","/tv?channel=focus","200 OK","s2");}); break;
     case "meeting": add(t("a_meet"),"amber full",()=>{soloReceipt("PROPFIND","/room/small","207 Multi-Status","s2");}); break;
+    case "smoke":
+      add(t("a_smoke"),"amber full",()=>soloReceipt("BREW","/terrace/cigarette","202 Accepted","s2"));
+      break;
     case "door":
       add(t("a_mercadona"),"full",()=>startRequest("mercadona"));
       add(t("a_coffee_out"),"full",()=>startRequest("coffee_outside"));
@@ -666,7 +681,7 @@ function renderOrders(){
 function localizeDetail(kind,detail){
   if(kind==="coffee")return t("d_"+detail);
   if(kind==="tea")return t("t_"+detail);
-  if(kind==="mercadona")return t("i_"+detail);
+  if(kind==="mercadona"){const k="i_"+detail; return I[lang][k]!==undefined?I[lang][k]:detail;} // free text falls back to raw
   return detail;
 }
 function recvAnswer(m){
@@ -689,18 +704,24 @@ function showIncoming(m){
   const respond=(accept,detail)=>{send({t:"respond",reqId:m.reqId,toId:m.fromId,accept,detail});hideModals();};
   const add=(label,cls,fn)=>{const b=document.createElement("button");b.className="btn"+(cls?" "+cls:"");b.textContent=label;b.onclick=fn;btns.appendChild(b);};
   if(m.kind==="coffee"){
-    ["espresso","cortado","americano","flatwhite","latte","cappuccino"].forEach(d=>add(t("d_"+d),"",()=>respond(true,d)));
+    ["espresso","cortado","americano","flatwhite","latte","cappuccino","decaf"].forEach(d=>add(t("d_"+d),"",()=>respond(true,d)));
     add(t("do_myself"),"full",()=>respond(true,"self")); add(t("no_thanks"),"red full",()=>respond(false));
   }else if(m.kind==="tea"){
     ["green","earlgrey","chai","mint"].forEach(d=>add(t("t_"+d),"",()=>respond(true,d)));
     add(t("do_myself"),"full",()=>respond(true,"self")); add(t("no_thanks"),"red full",()=>respond(false));
   }else if(m.kind==="mercadona"){
+    const inp=document.createElement("input"); inp.className="freetext"; inp.placeholder=t("merc_ph"); inp.maxLength=60;
+    inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){const v=inp.value.trim(); if(v)respond(true,v);} });
+    btns.appendChild(inp);
+    add(t("merc_send"),"amber full",()=>{const v=inp.value.trim(); if(v)respond(true,v);});
     ["water","snack","fruit","sandwich","energy","chocolate"].forEach(d=>add(t("i_"+d),"",()=>respond(true,d)));
     add(t("no_item"),"red full",()=>respond(false));
+    setTimeout(()=>inp.focus(),60);
   }else{ // eat, coffee_outside
     add(t("join"),"grn full",()=>respond(true)); add(t("decline"),"red full",()=>respond(false));
   }
   showModal("mInc");
+  playChime(m.kind);
   notify(t(titleK,m.fromName).replace(/<[^>]+>/g,""), t(descK));
 }
 
@@ -747,6 +768,38 @@ function notify(title,body){
       navigator.serviceWorker.ready.then(reg=>reg.showNotification(t1,opts)).catch(()=>{});
     }
   }
+}
+
+/* =========================================================================
+   sound (WebAudio, synthesized — no asset files)
+   ========================================================================= */
+let soundOn=true, audio=null;
+function ensureAudio(){
+  if(!audio){ try{audio=new(window.AudioContext||window.webkitAudioContext)();}catch(e){} }
+  if(audio&&audio.state==="suspended")audio.resume();
+}
+window.addEventListener("pointerdown",ensureAudio);
+window.addEventListener("keydown",ensureAudio);
+$("#sound").onclick=()=>{ soundOn=!soundOn; $("#sound").classList.toggle("on",soundOn);
+  $("#sound").textContent=soundOn?"🔊":"🔇"; if(soundOn)ensureAudio(); };
+function tone(freq,t0,dur,vol,type){
+  const o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime+t0;
+  o.type=type||"sine"; o.frequency.value=freq;
+  g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(vol,now+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0008,now+dur);
+  o.connect(g); g.connect(audio.destination); o.start(now); o.stop(now+dur+0.02);
+}
+// distinct little jingles per request kind so you can tell what's being asked
+function playChime(kind){
+  if(!soundOn)return; ensureAudio(); if(!audio)return;
+  const J={
+    coffee:[[784,0,.22],[1047,.11,.28]],          // G5 -> C6 (bright)
+    tea:[[659,0,.22],[988,.12,.28]],              // E5 -> B5
+    eat:[[523,0,.18],[659,.10,.18],[784,.20,.28]],// C-E-G arp
+    mercadona:[[698,0,.16],[932,.10,.24]],        // F5 -> ~A#5
+    coffee_outside:[[880,0,.18],[1175,.12,.28]],  // A5 -> D6
+  };
+  (J[kind]||J.coffee).forEach(([f,t0,d])=>tone(f,t0,d,0.16));
 }
 
 /* =========================================================================
