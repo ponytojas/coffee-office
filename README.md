@@ -21,6 +21,36 @@ real colleagues — over WebSocket — for coffee, tea, lunch, a Mercadona run, 
 - **Browser notifications** when someone pings you while the tab is hidden.
 - **English / Spanish** toggle.
 
+## Speak HTCPCP for real
+
+The server answers actual RFC 2324 / RFC 7168 requests on the wire — `BREW` and `WHEN`
+included (Node's HTTP parser rejects them, so the server sniffs them off the raw socket).
+
+```bash
+# brew coffee (Safe: yes, 202 Accepted)
+curl -i -X BREW http://localhost:3000/pot-2 \
+  -H 'Content-Type: message/coffeepot' -H 'Accept-Additions: Cream, Whisky'
+
+# ask the teapot for coffee (418 I'm a teapot)
+curl -i -X BREW http://localhost:3000/pot-0 -H 'Content-Type: message/coffeepot'
+
+# brew tea on the teapot (RFC 7168)
+curl -i -X BREW http://localhost:3000/pot-0 -H 'Content-Type: message/teapot'
+
+# list teas (300 Multiple Options + Alternates header)   /   inspect the teapot
+curl -i http://localhost:3000/pot-0
+curl -i -X PROPFIND http://localhost:3000/pot-0
+
+# stop pouring milk
+curl -i -X WHEN http://localhost:3000/pot-2
+
+# unstocked addition → 406 Not Acceptable + Additions-List
+curl -i -X POST http://localhost:3000/pot-2 \
+  -H 'Content-Type: message/coffeepot' -H 'Accept-Additions: Ketchup'
+```
+
+`POST` works as the deprecated `BREW` alias, per RFC 2324 §2.1.1.
+
 ## Layout
 
 Two desk groups (3 seats each side), terrace (left), small room + office door (top),

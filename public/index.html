@@ -4,6 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
 <title>Lumibit · Break Room 2324</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>"/>
 <style>
   :root{--ink:#e8ecf2;--dim:#8b97a8;--amber:#f4b740;--grn:#5fd17a;--red:#ff6b6f;
     --blue:#6cc6ff;--pur:#c69be0;--bg:#06080c;--panel:#10151d;--line:#26303f;
@@ -35,6 +36,8 @@
   /* generic modal */
   .modal{position:absolute;inset:0;background:rgba(4,6,10,.74);display:none;align-items:center;justify-content:center;padding:14px;z-index:20}
   .modal.show{display:flex}
+  @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal.show .card{animation:pop .16s ease-out}
   .card{width:100%;max-width:460px;background:linear-gradient(180deg,#121821,#0b0f15);border:1px solid var(--line);
     border-radius:14px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:90%;overflow:auto}
   .card h2{margin:0 0 4px;font-size:15px;letter-spacing:1px}
@@ -229,6 +232,7 @@ const I = {
   notifTitle:"Break Room 2324",
   // misc
   disconnected:"Disconnected. Reload to rejoin.", taken:"That seat just got taken over by another login.",
+  reconnecting:"Connection lost. Reconnecting…", reconnected:"Back online ✓",
   leftMsg:"You left the office. See you tomorrow.",
   // drinks / teas / items
   d_espresso:"Espresso", d_cortado:"Cortado", d_americano:"Americano", d_flatwhite:"Flat White", d_latte:"Latte", d_cappuccino:"Cappuccino", d_decaf:"Decaf",
@@ -278,6 +282,7 @@ const I = {
   moodTitle:"Pon tu estado", moodDesc:"Dile a la oficina cómo estás.",
   notifTitle:"Break Room 2324",
   disconnected:"Desconectado. Recarga para volver.", taken:"Otra sesión tomó tu silla.",
+  reconnecting:"Conexión perdida. Reconectando…", reconnected:"De vuelta ✓",
   leftMsg:"Saliste de la oficina. Hasta mañana.",
   d_espresso:"Espresso", d_cortado:"Cortado", d_americano:"Americano", d_flatwhite:"Flat White", d_latte:"Latte", d_cappuccino:"Capuchino", d_decaf:"Descafeinado",
   t_green:"Té verde", t_earlgrey:"Earl Grey", t_chai:"Chai", t_mint:"Té de menta",
@@ -391,15 +396,21 @@ function faceFor(id){const r=roster.find(x=>x.id===id);return r?(ROLE_FACE[r.rol
 /* =========================================================================
    networking
    ========================================================================= */
-let ws=null;
+let ws=null, reconnT=null, reconnDelay=1000, reconnecting=false, stopReconnect=false;
 function connect(){
   const proto=location.protocol==="https:"?"wss":"ws";
   ws=new WebSocket(proto+"://"+location.host);
-  ws.onopen=()=>{ const s=SEATS[roster.find(r=>r.id===ME.id).seat];
-    player.x=s.c*TILE; player.y=s.r*TILE;
-    send({t:"join",id:ME.id,pass:authPw,x:player.x,y:player.y,dir:"down",mood:myMood}); };
+  ws.onopen=()=>{ if(!started){ const s=SEATS[roster.find(r=>r.id===ME.id).seat];
+      player.x=s.c*TILE; player.y=s.r*TILE; }      // keep position on reconnect
+    send({t:"join",id:ME.id,pass:authPw,x:player.x|0,y:player.y|0,dir:player.dir,mood:myMood}); };
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}onMsg(m);};
-  ws.onclose=()=>{ if(started) toast(t("disconnected"),true); };
+  ws.onclose=()=>{
+    if(stopReconnect||!ME)return;
+    if(started){ reconnecting=true; toast(t("reconnecting"),true); }
+    clearTimeout(reconnT);
+    reconnT=setTimeout(connect,reconnDelay);
+    reconnDelay=Math.min(reconnDelay*2,10000);
+  };
 }
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
 
@@ -407,18 +418,26 @@ function onMsg(m){
   switch(m.t){
     case "welcome":
       roster=m.roster; ME=m.you;
+      players.clear();
       m.users.forEach(u=>{ if(u.id!==ME.id) players.set(u.id,u); });
+      reconnDelay=1000;
+      if(reconnecting){ reconnecting=false; toast(t("reconnected")); }
       startGame();
       break;
     case "joined": if(m.user.id!==ME.id) players.set(m.user.id,m.user); refreshOnline(); break;
     case "left": players.delete(m.id); refreshOnline(); break;
-    case "moved":{const p=players.get(m.id); if(p){p.x=m.x;p.y=m.y;p.dir=m.dir;} break;}
+    case "moved":{const p=players.get(m.id); if(p){p.tx=m.x;p.ty=m.y;p.dir=m.dir;} break;}
     case "mood":{const p=players.get(m.id); if(p)p.mood=m.mood; break;}
     case "request_open": openBaristaPanel(m); break;
     case "incoming": showIncoming(m); break;
     case "answer": recvAnswer(m); break;
+    case "kicked": // another login took this seat — stand down, don't fight it
+      stopReconnect=true; started=false; frozen=true;
+      localStorage.removeItem(LS_USER);
+      toast(t("taken"),true);
+      break;
     case "error":
-      if(m.msg==="bad-auth"){ localStorage.removeItem(LS_AUTH); localStorage.removeItem(LS_USER);
+      if(m.msg==="bad-auth"){ stopReconnect=true; localStorage.removeItem(LS_AUTH); localStorage.removeItem(LS_USER);
         authPw=""; started=false; frozen=true; $("#login").style.display="flex"; showPassword(t("pwBad")); }
       else alert(m.msg);
       break;
@@ -482,9 +501,10 @@ function drawObjects(){
     ctx.font="12px "+FONT; ctx.fillStyle="#fff"; ctx.fillText(o.face, x+TILE/2, y+(col?-5:11));
   });
 }
-function drawAvatar(x,y,dir,color,name,mood,isMe){
+function drawAvatar(x,y,dir,color,name,mood,isMe,walk){
+  const ph=walk?(Math.sin(NOW/80)>0?1:0):0;   // alternate-leg shuffle while moving
   rr(x+1,y,9,4,"#2c3550"); rr(x+2,y+1,7,4,"#e8b88a"); rr(x,y+5,11,8,color);
-  rr(x+1,y+13,3,2,"#23324a"); rr(x+7,y+13,3,2,"#23324a");
+  rr(x+1,y+13+ph,3,2,"#23324a"); rr(x+7,y+13+(walk?1-ph:0),3,2,"#23324a");
   ctx.fillStyle="#1a2030";
   if(dir==="down"){rr(x+3,y+3,1,1,"#1a2030");rr(x+6,y+3,1,1,"#1a2030");}
   else if(dir==="left")rr(x+2,y+3,1,1,"#1a2030");
@@ -499,21 +519,56 @@ function drawAvatar(x,y,dir,color,name,mood,isMe){
 const PCOL=["#3d7dd8","#d85a7d","#5dbb74","#c98a3d","#9b6cd8","#3db8b8","#d8a23d","#7d8cd8","#c95d5d","#5da8d8"];
 function colorFor(id){let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;return PCOL[h%PCOL.length];}
 
-let FONT='ui-monospace,Menlo,monospace';
+let FONT='ui-monospace,Menlo,monospace', NOW=0;
 function render(){
+  NOW=performance.now();
   ctx.clearRect(0,0,cv.width,cv.height);
   drawFloor(); drawBlocks(); drawMonitors(); drawObjects();
   if(!started)return;
-  // collect drawables: online players (others), offline bots at seats, me
+  // smooth remote players toward their last reported position
+  players.forEach(p=>{
+    if(p.tx===undefined){p.tx=p.x;p.ty=p.y;}
+    const dx=p.tx-p.x,dy=p.ty-p.y,d=Math.abs(dx)+Math.abs(dy);
+    if(d>TILE*4){p.x=p.tx;p.y=p.ty;p.walk=false;}        // teleport (spawn) — snap
+    else{p.x+=dx*0.3;p.y+=dy*0.3;p.walk=d>0.6;}
+  });
+  // collect drawables: online players (others), offline sleepers at seats, me
   const draw=[];
   roster.forEach(r=>{
     if(r.id===ME.id)return;
-    const p=players.get(r.id);           // only render connected colleagues
-    if(p) draw.push({x:p.x,y:p.y,dir:p.dir,color:colorFor(r.id),name:r.name,mood:p.mood,me:0});
+    const p=players.get(r.id);
+    if(p) draw.push({x:p.x,y:p.y,dir:p.dir,color:colorFor(r.id),name:r.name,mood:p.mood,me:0,walk:p.walk});
+    else { const s=SEATS[r.seat];        // offline: asleep at their desk (dir up = eyes hidden)
+      if(s) draw.push({x:s.c*TILE+3,y:s.r*TILE+2,dir:"up",color:colorFor(r.id),name:r.name,mood:"💤",me:0,asleep:1}); }
   });
-  draw.push({x:player.x,y:player.y,dir:player.dir,color:colorFor(ME.id),name:ME.name,mood:myMood,me:1});
+  draw.push({x:player.x,y:player.y,dir:player.dir,color:colorFor(ME.id),name:ME.name,mood:myMood,me:1,walk:player.walk});
   draw.sort((a,b)=>a.y-b.y);
-  draw.forEach(d=>drawAvatar(d.x,d.y,d.dir,d.color,d.name,d.mood,d.me));
+  draw.forEach(d=>{ if(d.asleep)ctx.globalAlpha=0.45;
+    drawAvatar(d.x,d.y,d.dir,d.color,d.name,d.mood,d.me,d.walk); ctx.globalAlpha=1; });
+  drawBubbles();
+}
+
+/* ---- in-world speech bubbles (answers show above the answerer) ---- */
+const bubbles=new Map(); // id -> {text, until}
+if(!ctx.roundRect)ctx.roundRect=function(x,y,w,h){this.rect(x,y,w,h);}; // pre-2022 Safari
+function bubble(id,text){ bubbles.set(id,{text:(""+text).slice(0,30),until:performance.now()+4200}); }
+function drawBubbles(){
+  bubbles.forEach((b,id)=>{
+    if(NOW>b.until){bubbles.delete(id);return;}
+    let px,py;
+    const p=players.get(id);
+    if(p){px=p.x;py=p.y;}
+    else{ const r=roster.find(x=>x.id===id), s=r&&SEATS[r.seat];
+      if(!s){bubbles.delete(id);return;} px=s.c*TILE+3; py=s.r*TILE+2; }
+    ctx.font="8px "+FONT;
+    const w=ctx.measureText(b.text).width+10, h=14;
+    let bx=px+5-w/2, by=Math.max(2,py-31);
+    bx=Math.max(2,Math.min(cv.width-w-2,bx));
+    ctx.fillStyle="rgba(10,14,20,.93)"; ctx.strokeStyle="#3a4757";
+    ctx.beginPath(); ctx.roundRect(bx,by,w,h,4); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px+2,by+h+4); ctx.lineTo(px+1,by+h-1); ctx.lineTo(px+9,by+h-1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#e8ecf2"; ctx.textAlign="center"; ctx.fillText(b.text,bx+w/2,by+10);
+  });
 }
 
 /* =========================================================================
@@ -535,6 +590,7 @@ function update(ts){
     if(keys.down){dy+=player.speed;player.dir="down";}
     if(dx&&!blocked(player.x+dx,player.y))player.x+=dx;
     if(dy&&!blocked(player.x,player.y+dy))player.y+=dy;
+    player.walk=!!(dx||dy);
     if((dx||dy)&&ts-lastSent>70){lastSent=ts;send({t:"move",x:player.x|0,y:player.y|0,dir:player.dir});}
     updatePrompt();
   }
@@ -673,7 +729,7 @@ function renderOrders(){
     else { cls="acc"; ban=a.banter>=0?I[lang].banterAcc[a.banter%6]:"";
       st = a.detail? (t("wants")+" "+localizeDetail(activeReq.kind,a.detail)) : t("joining"); }
     row.innerHTML=`<span class="av">${(r?r.name[0]:"?")}</span>
-      <span><b>${r?r.name:id}</b>${ban?`<span class="ban">"${ban}"</span>`:""}</span>
+      <span><b>${r?r.name:id}</b>${a&&a.bot?" 💤":""}${ban?`<span class="ban">"${ban}"</span>`:""}</span>
       <span class="st ${cls}">${st}</span>`;
     box.appendChild(row);
   });
@@ -684,10 +740,19 @@ function localizeDetail(kind,detail){
   if(kind==="mercadona"){const k="i_"+detail; return I[lang][k]!==undefined?I[lang][k]:detail;} // free text falls back to raw
   return detail;
 }
+function answerText(m,kind){
+  if(m.banter>=0)return I[lang][m.accept?"banterAcc":"banterDec"][m.banter%6];
+  if(!m.accept)return t("no_thanks");
+  if(m.detail==="self")return t("do_myself");
+  if(m.detail)return localizeDetail(kind,m.detail);
+  return t("join");
+}
 function recvAnswer(m){
   if(!activeReq||m.reqId!==activeReq.reqId)return;
   activeReq.answers.set(m.fromId,{accept:m.accept,detail:m.detail,banter:m.banter,bot:m.bot,name:m.fromName});
-  renderOrders();
+  bubble(m.fromId,answerText(m,activeReq.kind));
+  if(activeReq.closed) toast(`<b>${m.fromName}</b>: ${answerText(m,activeReq.kind)}`); // panel closed — don't lose the answer
+  else renderOrders();
 }
 
 /* =========================================================================
@@ -723,7 +788,9 @@ function showIncoming(m){
   showModal("mInc");
   playChime(m.kind);
   notify(t(titleK,m.fromName).replace(/<[^>]+>/g,""), t(descK));
+  if(document.hidden)document.title="("+face+") "+m.fromName+" · Break Room 2324"; // tab ping
 }
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden)document.title="Lumibit · Break Room 2324"; });
 
 /* =========================================================================
    mood + leave
@@ -737,7 +804,7 @@ function openMood(){
   const c=document.createElement("button");c.className="btn red full";c.textContent=t("a_back");c.onclick=hideModals;btns.appendChild(c);
   showModal("mMood");
 }
-function doLeave(){ send({t:"leaving"}); try{ws.close();}catch{}
+function doLeave(){ stopReconnect=true; send({t:"leaving"}); try{ws.close();}catch{}
   localStorage.removeItem(LS_USER);     // forget seat so the roster shows again; keep auth
   toast(t("leftMsg"),true); setTimeout(()=>location.reload(),600); }
 
@@ -829,7 +896,7 @@ document.querySelectorAll("#pad button").forEach(b=>{
   b.addEventListener("mousedown",on);b.addEventListener("mouseup",off);b.addEventListener("mouseleave",off);
 });
 if("ontouchstart"in window)$("#pad").style.display="block";
-$("#barClose").onclick=()=>{activeReq=null;hideModals();};
+$("#barClose").onclick=()=>{if(activeReq)activeReq.closed=true;hideModals();};
 
 /* =========================================================================
    login + boot
@@ -857,6 +924,7 @@ function pickUser(u){
   ME={id:u.id,name:u.name,role:u.role};
   roster=ROSTER_SEATS;
   localStorage.setItem(LS_USER,u.id);   // remember the chosen seat
+  stopReconnect=false; reconnDelay=1000;
   connect();
 }
 // seat mirror for spawn before welcome (matches server ROSTER)
